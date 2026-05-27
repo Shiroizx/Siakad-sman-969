@@ -273,11 +273,6 @@ export default function AdminAnalisisPage() {
                   <option value="TINGKAT_11">Seluruh Kelas 11</option>
                   <option value="TINGKAT_12">Seluruh Kelas 12</option>
                 </optgroup>
-                <optgroup label="Keseluruhan">
-                  <option value={ADMIN_SEMUA_KELAS}>
-                    Semua kelas (seluruh sekolah)
-                  </option>
-                </optgroup>
               </select>
             </div>
             <div>

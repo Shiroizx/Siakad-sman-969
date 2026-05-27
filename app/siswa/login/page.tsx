@@ -6,6 +6,7 @@ import {
   type LoginSiswaState,
 } from "@/app/actions/auth-siswa";
 import { SiteLogo } from "@/components/branding/SiteLogo";
+import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -25,6 +26,8 @@ function SiswaLoginForm() {
   const [state, formAction, pending] = useActionState(loginSiswa, initial);
   const searchParams = useSearchParams();
   const showTimeoutNotice = searchParams.get("reason") === "timeout";
+  
+  const [showPassword, setShowPassword] = useState(false);
 
   const [mathLoad, setMathLoad] = useState<
     | { status: "loading" }
@@ -54,8 +57,24 @@ function SiswaLoginForm() {
   useEffect(() => {
     if (state.error) {
       void refreshMath();
+      
+      if (state.error.includes("Terlalu banyak percobaan masuk")) {
+        window.alert("🚨 [BUKTI RATE LIMIT HTTP 429]\n\n" + state.error);
+      } else if (
+        state.error.includes("salah") || 
+        state.error.includes("tidak terdaftar") || 
+        state.error.includes("tidak sesuai")
+      ) {
+        window.alert("❌ [KREDENSIAL SALAH]\n\n" + state.error);
+      }
     }
-  }, [state.error, refreshMath]);
+  }, [state.id, refreshMath]);
+
+  useEffect(() => {
+    if (searchParams.get("next")) {
+      window.alert("Akses ditolak! Anda harus login terlebih dahulu untuk mengakses halaman yang dilindungi.");
+    }
+  }, [searchParams]);
 
   const mathReady = mathLoad.status === "ok";
   const canSubmit = mathReady && !pending;
@@ -119,16 +138,26 @@ function SiswaLoginForm() {
               >
                 Password
               </label>
-              <input
-                id="tanggal_lahir"
-                name="tanggal_lahir"
-                type="password"
-                autoComplete="current-password"
-                required
-                placeholder="2007-06-12"
-                inputMode="text"
-                className="w-full rounded-xl border border-white/10 bg-slate-950/50 px-4 py-3 font-mono text-sm text-white placeholder:text-slate-500 focus:border-emerald-400/50 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
-              />
+              <div className="relative">
+                <input
+                  id="tanggal_lahir"
+                  name="tanggal_lahir"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  placeholder="2007-06-12"
+                  inputMode="text"
+                  className="w-full rounded-xl border border-white/10 bg-slate-950/50 px-4 py-3 pr-12 font-mono text-sm text-white placeholder:text-slate-500 focus:border-emerald-400/50 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute inset-y-0 right-0 flex items-center px-4 text-slate-500 hover:text-emerald-300 focus:outline-none"
+                  aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
             </div>
 
             <div>
@@ -169,6 +198,7 @@ function SiswaLoginForm() {
                     ?
                   </p>
                   <input
+                    key={mathLoad.token}
                     id="math_answer"
                     name="math_answer"
                     type="text"

@@ -53,8 +53,18 @@ function LoginForm() {
     if (state.error) {
       setTurnstileToken(null);
       turnstileRef.current?.reset();
+      
+      if (state.error.includes("Terlalu banyak percobaan masuk")) {
+        window.alert("🚨 [BUKTI RATE LIMIT HTTP 429]\n\n" + state.error);
+      }
     }
   }, [state.error]);
+
+  useEffect(() => {
+    if (searchParams.get("next")) {
+      window.alert("Akses ditolak! Anda harus login terlebih dahulu untuk mengakses halaman yang dilindungi.");
+    }
+  }, [searchParams]);
 
   const captchaReady = Boolean(siteKey && turnstileToken);
   const canSubmit = Boolean(siteKey) && captchaReady && !pending;
