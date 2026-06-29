@@ -171,6 +171,9 @@ export async function adminCreateWaliKelas(payload: {
     email: payload.email.trim(),
     password: payload.password,
     email_confirm: true,
+    app_metadata: {
+      role: "wali_kelas",
+    },
     user_metadata: {
       role: "wali_kelas",
       full_name: payload.full_name.trim(),
@@ -216,6 +219,7 @@ export async function adminUpdateWaliKelas(payload: {
 
   // Update metadata nama
   const { error: metaErr } = await adminClient.auth.admin.updateUserById(payload.user_id, {
+    app_metadata: { role: "wali_kelas" },
     user_metadata: { role: "wali_kelas", full_name: payload.full_name.trim() },
   });
   if (metaErr) return { error: metaErr.message };

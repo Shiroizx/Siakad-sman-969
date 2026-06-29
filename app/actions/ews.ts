@@ -4,6 +4,8 @@ import { resolveActiveAcademicYearId } from "@/app/actions/academic-years";
 import { ADMIN_SEMUA_KELAS } from "@/lib/admin-kelas-filter";
 import { denyIfSiswaAlumni } from "@/lib/auth/siswa-alumni-gate";
 import { isSiswaUser } from "@/lib/auth/siswa";
+import { isWaliKelasUser } from "@/lib/auth/wali-kelas";
+import { isGuruBkUser } from "@/lib/auth/guru-bk";
 import { createClient } from "@/utils/supabase/server";
 
 const STUDENT_IN_CHUNK = 400;
@@ -348,6 +350,10 @@ export async function getEwsSettings(): Promise<{
   error: string | null;
 }> {
   const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { settings: null, error: "Anda belum masuk." };
+  if (isSiswaUser(auth.user)) return { settings: null, error: "Akses ditolak." };
+
   const { data, error } = await supabase
     .from("ews_settings")
     .select("batas_alpa, batas_nilai_merah, batas_pelanggaran")
@@ -367,6 +373,11 @@ export async function updateEwsSettings(
 ): Promise<{ error: string | null }> {
   try {
     const supabase = await createClient();
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return { error: "Anda belum masuk." };
+    if (isSiswaUser(auth.user) || isWaliKelasUser(auth.user)) {
+      return { error: "Akses ditolak." };
+    }
     
     // Ensure the row exists or gets updated
     const { error } = await supabase

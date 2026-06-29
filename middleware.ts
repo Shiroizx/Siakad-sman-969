@@ -20,6 +20,7 @@ function withCookies(from: NextResponse, to: NextResponse) {
 function needsAuth(pathname: string) {
   if (pathname === ADMIN_LOGIN || pathname === SISWA_LOGIN) return false;
   if (pathname === "/") return false;
+  if (pathname.startsWith("/demo-keamanan")) return false;
   if (pathname === "/beranda") return true;
   if (pathname.startsWith("/admin")) return true;
   if (pathname.startsWith("/siswa")) return true;
@@ -53,8 +54,15 @@ function isSiswaAlumniAllowedPath(pathname: string) {
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
-  if (pathname.startsWith("/api")) {
-    return NextResponse.next();
+  if (pathname.startsWith("/api/")) {
+    const { response, user } = await updateSession(request);
+    if (!user) {
+      return NextResponse.json(
+        { error: "Akses Ditolak: Anda harus login terlebih dahulu." },
+        { status: 401 }
+      );
+    }
+    return response;
   }
 
   const { response, user, siswaIsAlumni } = await updateSession(request);

@@ -35,7 +35,7 @@ export type MyDisciplineRecord = {
 
 function assertAdmin(user: User | null): string | null {
   if (!user) return "Anda belum masuk.";
-  if (isSiswaUser(user)) return "Akses ditolak.";
+  if (isSiswaUser(user) || isWaliKelasUser(user) || isGuruBkUser(user)) return "Akses ditolak.";
   return null;
 }
 

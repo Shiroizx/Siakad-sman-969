@@ -3,6 +3,8 @@
 import { ADMIN_SEMUA_KELAS } from "@/lib/admin-kelas-filter";
 import { denyIfSiswaAlumni } from "@/lib/auth/siswa-alumni-gate";
 import { isSiswaUser } from "@/lib/auth/siswa";
+import { isWaliKelasUser } from "@/lib/auth/wali-kelas";
+import { isGuruBkUser } from "@/lib/auth/guru-bk";
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
 import type { User } from "@supabase/supabase-js";
@@ -87,7 +89,7 @@ function emptyToNull(s: string | null | undefined): string | null {
 
 function assertAdmin(user: User | null) {
   if (!user) return "Anda belum masuk.";
-  if (isSiswaUser(user)) return "Akses ditolak.";
+  if (isSiswaUser(user) || isWaliKelasUser(user) || isGuruBkUser(user)) return "Akses ditolak.";
   return null;
 }
 

@@ -158,6 +158,9 @@ export async function loginSiswa(
     email,
     password,
     email_confirm: true,
+    app_metadata: {
+      role: "siswa",
+    },
     user_metadata: {
       role: "siswa",
       student_id: row.id as string,

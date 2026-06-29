@@ -1,6 +1,18 @@
 "use server";
 
+import { isSiswaUser } from "@/lib/auth/siswa";
+import { isWaliKelasUser } from "@/lib/auth/wali-kelas";
+import { isGuruBkUser } from "@/lib/auth/guru-bk";
 import { createClient } from "@/utils/supabase/server";
+import type { User } from "@supabase/supabase-js";
+
+function assertAdmin(user: User | null): string | null {
+  if (!user) return "Anda belum masuk.";
+  if (isSiswaUser(user) || isWaliKelasUser(user) || isGuruBkUser(user)) {
+    return "Akses ditolak.";
+  }
+  return null;
+}
 
 export type AdminKelasRecord = {
   id: string;
@@ -28,6 +40,9 @@ export async function getAdminKelas(): Promise<{
   error: string | null;
 }> {
   const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  const deny = assertAdmin(auth.user);
+  if (deny) return { rows: [], error: deny };
 
   // Memanfaatkan view: kelas_with_wali_kelas (disisipkan via migration_wali_kelas.sql)
   const { data, error } = await supabase
@@ -50,6 +65,9 @@ export async function adminUpsertKelas(
 ): Promise<{ error: string | null }> {
   try {
     const supabase = await createClient();
+    const { data: auth } = await supabase.auth.getUser();
+    const deny = assertAdmin(auth.user);
+    if (deny) return { error: deny };
 
     // 1. Cek validitas data
     if (payload.kapasitas_max < 1) {
@@ -138,6 +156,9 @@ export async function adminDeleteKelas(
 ): Promise<{ error: string | null }> {
   try {
     const supabase = await createClient();
+    const { data: auth } = await supabase.auth.getUser();
+    const deny = assertAdmin(auth.user);
+    if (deny) return { error: deny };
 
     // 1. Cek apakah masih ada siswa
     const { data: viewData, error: viewErr } = await supabase

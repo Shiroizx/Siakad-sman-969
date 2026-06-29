@@ -3,8 +3,19 @@
 import { resolveActiveAcademicYearId } from "@/app/actions/academic-years";
 import { getKelasList } from "@/app/actions/students";
 import { isSiswaUser } from "@/lib/auth/siswa";
+import { isWaliKelasUser } from "@/lib/auth/wali-kelas";
+import { isGuruBkUser } from "@/lib/auth/guru-bk";
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
+import type { User } from "@supabase/supabase-js";
+
+function assertAdmin(user: User | null): string | null {
+  if (!user) return "Anda belum masuk.";
+  if (isSiswaUser(user) || isWaliKelasUser(user) || isGuruBkUser(user)) {
+    return "Akses ditolak.";
+  }
+  return null;
+}
 
 /** Supabase/PostgREST memakai filter di URL; `.in('id', [...])` terlalu panjang → 400 Bad Request. */
 const IN_CLAUSE_CHUNK = 80;
@@ -369,22 +380,14 @@ export async function simulateClustering(
 
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) {
+  const deny = assertAdmin(auth.user);
+  if (deny) {
     return {
       classes: [],
       slotCount: slots.length,
       poolSebelumFilter: 0,
       siswaSetelahFilter: 0,
-      error: "Anda belum masuk.",
-    };
-  }
-  if (isSiswaUser(auth.user)) {
-    return {
-      classes: [],
-      slotCount: slots.length,
-      poolSebelumFilter: 0,
-      siswaSetelahFilter: 0,
-      error: "Akses ditolak.",
+      error: deny,
     };
   }
 
@@ -428,8 +431,8 @@ export async function applyClusteringAssignments(
 ): Promise<{ updated: number; error: string | null }> {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return { updated: 0, error: "Anda belum masuk." };
-  if (isSiswaUser(auth.user)) return { updated: 0, error: "Akses ditolak." };
+  const deny = assertAdmin(auth.user);
+  if (deny) return { updated: 0, error: deny };
 
   const assignments = payload.assignments ?? {};
   const studentIds = Object.keys(assignments).filter((id) => {

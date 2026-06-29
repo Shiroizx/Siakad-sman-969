@@ -4,6 +4,7 @@ import { resolveActiveAcademicYearId } from "@/app/actions/academic-years";
 import { denyIfSiswaAlumni } from "@/lib/auth/siswa-alumni-gate";
 import { isSiswaUser } from "@/lib/auth/siswa";
 import { isWaliKelasUser } from "@/lib/auth/wali-kelas";
+import { isGuruBkUser } from "@/lib/auth/guru-bk";
 import { createClient } from "@/utils/supabase/server";
 import type { User } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
@@ -42,7 +43,7 @@ export type GradeRow = {
 
 function assertAdmin(user: User | null): string | null {
   if (!user) return "Anda belum masuk.";
-  if (isSiswaUser(user)) return "Akses ditolak.";
+  if (isSiswaUser(user) || isWaliKelasUser(user) || isGuruBkUser(user)) return "Akses ditolak.";
   return null;
 }
 

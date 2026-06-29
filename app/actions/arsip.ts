@@ -5,6 +5,8 @@ import { ARSIP_OTOMAT_NAMA, isAlumniArchiveYearNama } from "@/lib/arsip-constant
 import { denyIfSiswaAlumni } from "@/lib/auth/siswa-alumni-gate";
 import type { GradeRow } from "@/app/actions/akademik";
 import { isSiswaUser } from "@/lib/auth/siswa";
+import { isWaliKelasUser } from "@/lib/auth/wali-kelas";
+import { isGuruBkUser } from "@/lib/auth/guru-bk";
 import { createClient } from "@/utils/supabase/server";
 import type { User } from "@supabase/supabase-js";
 
@@ -43,7 +45,7 @@ export type ArsipTahunBlok = {
 
 function assertAdmin(user: User | null): string | null {
   if (!user) return "Anda belum masuk.";
-  if (isSiswaUser(user)) return "Akses ditolak.";
+  if (isSiswaUser(user) || isWaliKelasUser(user) || isGuruBkUser(user)) return "Akses ditolak.";
   return null;
 }
 

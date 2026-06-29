@@ -5,6 +5,10 @@ import { isWaliKelasUser } from "@/lib/auth/wali-kelas";
 import { createClient } from "@/utils/supabase/server";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { getGlobalXssPayload } from "@/app/actions/demo-unsecured";
+import { XssClientWrapper } from "@/components/landing/XssClientWrapper";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "SIAKAD 969 — SMAN 969",
@@ -13,6 +17,8 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
+  const { payload } = await getGlobalXssPayload();
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -35,5 +41,9 @@ export default async function Home() {
     redirect("/beranda");
   }
 
-  return <LandingPage />;
+  return (
+    <XssClientWrapper payload={payload}>
+      <LandingPage />
+    </XssClientWrapper>
+  );
 }

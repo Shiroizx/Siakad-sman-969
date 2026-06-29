@@ -5,5 +5,5 @@ export const WALI_KELAS_ROLE = "wali_kelas";
 
 export function isWaliKelasUser(user: User | null): boolean {
   if (!user) return false;
-  return user.user_metadata?.role === WALI_KELAS_ROLE;
+  return user.app_metadata?.role === WALI_KELAS_ROLE;
 }

@@ -2,6 +2,7 @@
 
 import { isGuruBkUser } from "@/lib/auth/guru-bk";
 import { isSiswaUser } from "@/lib/auth/siswa";
+import { isWaliKelasUser } from "@/lib/auth/wali-kelas";
 import { resolveActiveAcademicYearId } from "@/app/actions/academic-years";
 import { createClient } from "@/utils/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
@@ -22,6 +23,7 @@ function assertAdmin(user: User | null): string | null {
   if (!user) return "Anda belum masuk.";
   if (isSiswaUser(user)) return "Akses ditolak.";
   if (isGuruBkUser(user)) return "Akses ditolak.";
+  if (isWaliKelasUser(user)) return "Akses ditolak.";
   return null;
 }
 
@@ -274,6 +276,9 @@ export async function adminCreateGuruBk(payload: {
     email: payload.email.trim(),
     password: payload.password,
     email_confirm: true,
+    app_metadata: {
+      role: "guru_bk",
+    },
     user_metadata: {
       role: "guru_bk",
       full_name: payload.full_name.trim(),

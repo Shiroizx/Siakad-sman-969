@@ -11,7 +11,7 @@ export function siswaSyntheticEmail(nisnDigits: string): string {
 
 export function isSiswaUser(user: User | null): boolean {
   if (!user) return false;
-  if (user.user_metadata?.role === "siswa") return true;
+  if (user.app_metadata?.role === "siswa") return true;
   if (user.email?.endsWith(SISWA_AUTH_EMAIL_DOMAIN)) return true;
   return false;
 }

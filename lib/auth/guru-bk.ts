@@ -5,5 +5,5 @@ export const GURU_BK_ROLE = "guru_bk";
 
 export function isGuruBkUser(user: User | null): boolean {
   if (!user) return false;
-  return user.user_metadata?.role === GURU_BK_ROLE;
+  return user.app_metadata?.role === GURU_BK_ROLE;
 }
