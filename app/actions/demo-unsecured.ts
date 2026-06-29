@@ -17,6 +17,7 @@ export async function unsecuredGetStudents() {
       pekerjaan_ibu,
       kelas:kelas_id(id, nama)
     `)
+    .neq("nisn", "0000000000")
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -94,44 +95,41 @@ export async function unsecuredDeleteStudent(id: string) {
 }
 
 export async function setGlobalXssPayload(payload: string) {
-  const fs = require("fs");
-  const path = require("path");
-  const XSS_FILE_PATH = path.join(process.cwd(), "xss-payload.json");
-  try {
-    fs.writeFileSync(XSS_FILE_PATH, JSON.stringify({ payload }), "utf-8");
-    return { error: null };
-  } catch (e: any) {
-    return { error: e.message };
-  }
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("students")
+    .upsert({
+      id: "00000000-0000-0000-0000-000000000000",
+      nisn: "0000000000",
+      nama: payload,
+      jenis_kelamin: "L",
+      is_alumni: false
+    });
+  return { error: error?.message || null };
 }
 
 export async function getGlobalXssPayload() {
-  const fs = require("fs");
-  const path = require("path");
-  const XSS_FILE_PATH = path.join(process.cwd(), "xss-payload.json");
-  try {
-    if (fs.existsSync(XSS_FILE_PATH)) {
-      const data = JSON.parse(fs.readFileSync(XSS_FILE_PATH, "utf-8"));
-      return { payload: data.payload || "", error: null };
-    }
-  } catch (e: any) {
-    console.error("Gagal membaca payload XSS:", e);
-  }
-  return { payload: "", error: null };
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("students")
+    .select("nama")
+    .eq("id", "00000000-0000-0000-0000-000000000000")
+    .maybeSingle();
+  return { payload: data?.nama || "", error: error?.message || null };
 }
 
 export async function resetGlobalXssPayload() {
-  const fs = require("fs");
-  const path = require("path");
-  const XSS_FILE_PATH = path.join(process.cwd(), "xss-payload.json");
-  try {
-    if (fs.existsSync(XSS_FILE_PATH)) {
-      fs.writeFileSync(XSS_FILE_PATH, JSON.stringify({ payload: "" }), "utf-8");
-    }
-    return { error: null };
-  } catch (e: any) {
-    return { error: e.message };
-  }
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("students")
+    .upsert({
+      id: "00000000-0000-0000-0000-000000000000",
+      nisn: "0000000000",
+      nama: "",
+      jenis_kelamin: "L",
+      is_alumni: false
+    });
+  return { error: error?.message || null };
 }
 
 export async function unsecuredGetStudentEws(nisn: string, tanggalLahir: string) {
