@@ -134,3 +134,94 @@ export async function resetGlobalXssPayload() {
   }
 }
 
+export async function unsecuredGetStudentEws(nisn: string, tanggalLahir: string) {
+  const supabase = createAdminClient();
+
+  // 1. Fetch student
+  const { data: student, error: studentError } = await supabase
+    .from("students")
+    .select(`
+      id,
+      nisn,
+      nama,
+      tanggal_lahir,
+      kelas:kelas_id(id, nama)
+    `)
+    .eq("nisn", nisn)
+    .maybeSingle();
+
+  if (studentError || !student) {
+    return { error: "Siswa tidak ditemukan." };
+  }
+
+  if (student.tanggal_lahir !== tanggalLahir) {
+    return { error: "Tanggal lahir (Password) salah." };
+  }
+
+  // 2. Fetch EWS metrics
+  const { data: activeYear } = await supabase
+    .from("academic_years")
+    .select("id")
+    .eq("is_active", true)
+    .limit(1)
+    .maybeSingle();
+  const activeYearId = activeYear?.id || null;
+
+  // Attendance
+  let attQ = supabase.from("attendance_records").select("alpa").eq("student_id", student.id);
+  if (activeYearId) attQ = attQ.eq("academic_year_id", activeYearId);
+  const { data: attRows } = await attQ;
+  const totalAlpa = (attRows ?? []).reduce((acc: number, r: any) => acc + (Number(r.alpa) || 0), 0);
+
+  // Violation
+  let violQ = supabase.from("violation_records").select("poin").eq("student_id", student.id);
+  if (activeYearId) violQ = violQ.eq("academic_year_id", activeYearId);
+  const { data: violRows } = await violQ;
+  const totalPoin = (violRows ?? []).reduce((acc: number, r: any) => acc + (Number(r.poin) || 0), 0);
+
+  // Grades below KKM
+  let acadQ = supabase.from("academic_records").select("nilai, subject_id").eq("student_id", student.id);
+  if (activeYearId) acadQ = acadQ.eq("academic_year_id", activeYearId);
+  const { data: acadRows } = await acadQ;
+
+  let mapelDiBawahKkm = 0;
+  if (acadRows && acadRows.length > 0) {
+    const subjectIds = [...new Set(acadRows.map((r: any) => r.subject_id))];
+    const { data: subjectRows } = await supabase
+      .from("subjects")
+      .select("id, kkm")
+      .in("id", subjectIds);
+
+    const kkmMap = new Map<string, number>();
+    for (const s of subjectRows ?? []) {
+      kkmMap.set(s.id, Number(s.kkm) || 75);
+    }
+
+    for (const r of acadRows) {
+      const kkm = kkmMap.get(r.subject_id as string) ?? 75;
+      if ((Number(r.nilai) || 0) < kkm) {
+        mapelDiBawahKkm++;
+      }
+    }
+  }
+
+  const kObj = (student as any).kelas;
+  const kelasNama = Array.isArray(kObj)
+    ? (kObj[0]?.nama ?? "Tanpa Kelas")
+    : (kObj?.nama ?? "Tanpa Kelas");
+
+  return {
+    student: {
+      id: student.id,
+      nisn: student.nisn,
+      nama: student.nama,
+      kelas: kelasNama,
+      totalAlpa,
+      totalPoinPelanggaran: totalPoin,
+      jumlahMapelDiBawahKkm: mapelDiBawahKkm,
+    },
+    error: null,
+  };
+}
+
+

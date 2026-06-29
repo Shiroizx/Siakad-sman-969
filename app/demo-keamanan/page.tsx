@@ -9,7 +9,8 @@ import {
   unsecuredGetKelas,
   unsecuredUpsertStudent,
   setGlobalXssPayload,
-  resetGlobalXssPayload
+  resetGlobalXssPayload,
+  unsecuredGetStudentEws
 } from "@/app/actions/demo-unsecured";
 import { Edit2, X, Check } from "lucide-react";
 
@@ -66,6 +67,9 @@ export default function SecurityPlaygroundPage() {
   const [num2, setNum2] = useState(3);
   const [captchaAnswer, setCaptchaAnswer] = useState("");
   const [captchaStatus, setCaptchaStatus] = useState("");
+  const [captchaNisn, setCaptchaNisn] = useState("9010330001");
+  const [captchaPassword, setCaptchaPassword] = useState("");
+  const [captchaEwsResult, setCaptchaEwsResult] = useState<any | null>(null);
 
   const generateNewCaptcha = () => {
     const n1 = Math.floor(Math.random() * 9) + 1;
@@ -85,19 +89,27 @@ export default function SecurityPlaygroundPage() {
     fetchKelas();
   }, []);
 
-  const handleCaptchaLogin = (e: React.FormEvent) => {
+  const handleCaptchaLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCaptchaEwsResult(null);
     const correctSum = num1 + num2;
     const userAnswerInt = parseInt(captchaAnswer.trim(), 10);
 
     if (captchaActive) {
-      if (userAnswerInt === correctSum) {
-        setCaptchaStatus(`✅ Verifikasi Berhasil! Jawaban CAPTCHA (${num1} + ${num2} = ${correctSum}) terkonfirmasi benar.`);
-      } else {
-        setCaptchaStatus(`❌ Verifikasi Gagal! Jawaban CAPTCHA (${num1} + ${num2} = ${correctSum}) tidak valid.`);
+      if (userAnswerInt !== correctSum) {
+        setCaptchaStatus("❌ Verifikasi Gagal! Jawaban CAPTCHA tidak valid.");
+        generateNewCaptcha();
+        return;
       }
+    }
+
+    setCaptchaStatus("⏳ Memverifikasi kredensial...");
+    const res = await unsecuredGetStudentEws(captchaNisn, captchaPassword);
+    if (res.error) {
+      setCaptchaStatus(`❌ Gagal masuk: ${res.error}`);
     } else {
-      setCaptchaStatus("✅ Verifikasi Dilewati! (Masuk berhasil tanpa pemeriksaan CAPTCHA oleh server)");
+      setCaptchaStatus("✅ Masuk Berhasil! Data EWS dimuat.");
+      setCaptchaEwsResult(res.student);
     }
     generateNewCaptcha();
   };
@@ -202,7 +214,7 @@ export default function SecurityPlaygroundPage() {
 
   // Tab 5: XSS State
   const [xssSecure, setXssSecure] = useState(true);
-  const [xssInput, setXssInput] = useState("<script>alert('Aktivitas Script Tidak Sah!')</script>");
+  const [xssInput, setXssInput] = useState("");
   const [submittedXss, setSubmittedXss] = useState("");
 
   const handleXssSubmit = async (e: React.FormEvent) => {
@@ -297,18 +309,10 @@ export default function SecurityPlaygroundPage() {
               </div>
 
               <div className="bg-slate-950 border border-slate-800 p-5 rounded-xl space-y-4">
-                <h3 className="text-sm font-semibold text-slate-300">Metodologi Uji Penetrasi:</h3>
-                <p className="text-sm text-slate-400 leading-relaxed">
-                  Mendeteksi respon sistem ketika mengakses rute administratif sensitif secara langsung tanpa token otentikasi yang valid.
-                </p>
-
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                   <div className="border border-emerald-900/40 bg-emerald-950/10 p-4 rounded-lg flex flex-col justify-between">
                     <div>
                       <span className="text-xs text-emerald-400 font-bold uppercase tracking-wider block mb-1">🛡️ Rute Terproteksi (Aman)</span>
-                      <p className="text-xs text-slate-400 leading-normal">
-                        Mencoba membuka halaman admin asli yang dilindungi middleware otorisasi. Request ditolak dan dilempar secara otomatis ke halaman login.
-                      </p>
                     </div>
                     <Link
                       href="/admin/students"
@@ -322,9 +326,6 @@ export default function SecurityPlaygroundPage() {
                   <div className="border border-red-900/40 bg-red-950/10 p-4 rounded-lg flex flex-col justify-between">
                     <div>
                       <span className="text-xs text-red-400 font-bold uppercase tracking-wider block mb-1">❌ Rute Terbuka (Rentan)</span>
-                      <p className="text-xs text-slate-400 leading-normal">
-                        Mencoba membuka rute replika administratif di mana proteksi middleware dinonaktifkan. Data administrasi sekolah terekspos langsung.
-                      </p>
                     </div>
                     <Link
                       href="/demo-keamanan/admin-unsecured"
@@ -377,12 +378,6 @@ export default function SecurityPlaygroundPage() {
                     </div>
                   </div>
 
-                  <div className="text-xs text-slate-400 leading-relaxed bg-slate-950/60 p-4 rounded-xl border border-slate-800/40">
-                    <h4 className="font-semibold text-slate-300 mb-1">Metodologi Uji Penetrasi:</h4>
-                    1. Ubah status menjadi <strong>NONAKTIF (RENTAN)</strong>, klik tombol login secara terus-menerus. Bot dapat brute-force ratusan kata sandi tanpa batasan.<br/>
-                    2. Klik <strong>Reset Status</strong>, lalu ubah ke <strong>AKTIF (AMAN)</strong>. Kirim login salah 4 kali. Di percobaan ke-4, formulir masuk akan otomatis terkunci.<br/>
-                    3. Masukkan akun valid (email & password) yang terdaftar di database Supabase Anda untuk menguji otentikasi sukses.
-                  </div>
                 </div>
 
                 <div className="bg-slate-950 border border-slate-800 p-5 rounded-xl">
@@ -472,12 +467,6 @@ export default function SecurityPlaygroundPage() {
                     </div>
                   </div>
 
-                  <div className="text-xs text-slate-400 leading-relaxed bg-slate-950/60 p-4 rounded-xl border border-slate-800/40">
-                    <h4 className="font-semibold text-slate-300 mb-1">Metodologi Uji Penetrasi:</h4>
-                    1. Isi kolom CAPTCHA dengan jawaban salah (misal: 0).<br/>
-                    2. Dalam mode <strong>AKTIF (AMAN)</strong>, login akan gagal karena divalidasi.<br/>
-                    3. Ubah ke mode <strong>NONAKTIF (RENTAN)</strong>, login akan berhasil terotorisasi meskipun jawaban CAPTCHA kosong.
-                  </div>
                 </div>
 
                 <div className="bg-slate-950 border border-slate-800 p-5 rounded-xl">
@@ -487,7 +476,20 @@ export default function SecurityPlaygroundPage() {
                       <label className="text-xs text-slate-400 block mb-1">NISN Siswa</label>
                       <input
                         type="text"
-                        defaultValue="9010330001"
+                        value={captchaNisn}
+                        onChange={(e) => setCaptchaNisn(e.target.value)}
+                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-300 focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs text-slate-400 block mb-1">Tanggal Lahir (Password: YYYY-MM-DD)</label>
+                      <input
+                        type="password"
+                        required
+                        value={captchaPassword}
+                        onChange={(e) => setCaptchaPassword(e.target.value)}
+                        placeholder="Contoh: 2008-05-12"
                         className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-300 focus:outline-none"
                       />
                     </div>
@@ -518,6 +520,40 @@ export default function SecurityPlaygroundPage() {
                         captchaStatus.startsWith("❌") ? "bg-red-950/60 text-red-400 border border-red-900/50" : "bg-emerald-950/60 text-emerald-400 border border-emerald-900/50"
                       }`}>
                         {captchaStatus}
+                      </div>
+                    )}
+
+                    {captchaEwsResult && (
+                      <div className="mt-4 p-4 bg-slate-900 border border-emerald-800/40 rounded-xl space-y-3">
+                        <h4 className="text-xs text-emerald-400 font-bold uppercase tracking-wider">📊 Data Early Warning System (EWS) Siswa</h4>
+                        <div className="grid grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <span className="text-slate-500 block">Nama Lengkap</span>
+                            <span className="text-slate-200 font-semibold">{captchaEwsResult.nama}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-500 block">Kelas</span>
+                            <span className="text-slate-200 font-semibold">{captchaEwsResult.kelas}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-500 block">Ketidakhadiran (Alpa)</span>
+                            <span className={`font-semibold ${captchaEwsResult.totalAlpa > 3 ? 'text-red-400' : 'text-slate-200'}`}>
+                              {captchaEwsResult.totalAlpa} Hari
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-slate-500 block">Poin Pelanggaran</span>
+                            <span className={`font-semibold ${captchaEwsResult.totalPoinPelanggaran > 50 ? 'text-red-400' : 'text-slate-200'}`}>
+                              {captchaEwsResult.totalPoinPelanggaran} Poin
+                            </span>
+                          </div>
+                          <div className="col-span-2">
+                            <span className="text-slate-500 block">Mapel di Bawah KKM</span>
+                            <span className={`font-semibold ${captchaEwsResult.jumlahMapelDiBawahKkm > 0 ? 'text-red-400' : 'text-slate-200'}`}>
+                              {captchaEwsResult.jumlahMapelDiBawahKkm} Mata Pelajaran
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     )}
                   </form>
@@ -561,49 +597,6 @@ export default function SecurityPlaygroundPage() {
                     </div>
                   </div>
 
-                  <div className="bg-slate-950 border border-slate-800 p-4 rounded-xl space-y-2">
-                    <span className="text-xs text-slate-400 block font-bold">SQL Payload Percobaan:</span>
-                    <div className="flex flex-col gap-2">
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => setSqlQueryInput("' OR '1'='1")}
-                          className="flex-1 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-[10px] px-2.5 py-1.5 rounded font-mono"
-                        >
-                          ' OR '1'='1 (Semua)
-                        </button>
-                        <button
-                          onClick={() => setSqlQueryInput("9010330001")}
-                          className="flex-1 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-[10px] px-2.5 py-1.5 rounded font-mono"
-                        >
-                          9010330001 (Valid)
-                        </button>
-                      </div>
-                      <button
-                        onClick={() => setSqlQueryInput("' OR is_alumni = true --")}
-                        className="w-full text-left bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-[10px] px-2.5 py-1.5 rounded font-mono"
-                      >
-                        ' OR is_alumni = true -- (Data Alumni)
-                      </button>
-                      <button
-                        onClick={() => setSqlQueryInput("' OR kelas_id IN (SELECT id FROM kelas WHERE jurusan = 'mipa') --")}
-                        className="w-full text-left bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-[10px] px-2.5 py-1.5 rounded font-mono hover:text-white"
-                      >
-                        ' OR ... jurusan = 'mipa' -- (Jurusan MIPA)
-                      </button>
-                      <button
-                        onClick={() => setSqlQueryInput("' OR pekerjaan_ayah = 'Polisi' --")}
-                        className="w-full text-left bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-[10px] px-2.5 py-1.5 rounded font-mono hover:text-white"
-                      >
-                        ' OR pekerjaan_ayah = 'Polisi' -- (Ayah Polisi)
-                      </button>
-                      <button
-                        onClick={() => setSqlQueryInput("' OR pekerjaan_ibu = 'PNS' --")}
-                        className="w-full text-left bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-[10px] px-2.5 py-1.5 rounded font-mono hover:text-white"
-                      >
-                        ' OR pekerjaan_ibu = 'PNS' -- (Ibu PNS)
-                      </button>
-                    </div>
-                  </div>
                 </div>
 
                 {/* Form & Sandbox */}
@@ -714,45 +707,19 @@ export default function SecurityPlaygroundPage() {
                     </div>
                   </div>
 
-                  <div className="text-xs text-slate-400 leading-relaxed bg-slate-950/60 p-4 rounded-xl border border-slate-800/40">
-                    <h4 className="font-semibold text-slate-300 mb-1">Metodologi Uji Penetrasi:</h4>
-                    1. Secara default, kolom input nama sudah diisi script script XSS.<br/>
-                    2. Klik tombol simpan untuk mensimulasikan penyimpanan data.<br/>
-                    3. Dalam mode <strong>AKTIF (AMAN)</strong>, script ditampilkan sebagai teks biasa. Browser menolak eksekusi.<br/>
-                    4. Dalam mode <strong>NONAKTIF (RENTAN)</strong>, script dieksekusi secara aktif oleh browser, memicu popup box `alert()`.
-                  </div>
                 </div>
 
                 <div className="bg-slate-950 border border-slate-800 p-5 rounded-xl space-y-4">
                   <h3 className="text-sm font-semibold text-slate-300">Modul Pembaruan Profil Siswa</h3>
-                  <div className="bg-slate-950 border border-slate-800 p-4 rounded-xl space-y-3">
-                    <span className="text-xs text-slate-400 block font-bold">XSS Payload Percobaan:</span>
-                    <div className="flex flex-col gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setXssInput("<script>alert('Sistem Terinfiltrasi!')</script>")}
-                        className="w-full text-left bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-850 text-[10px] px-2.5 py-1.5 rounded font-mono"
-                      >
-                        alert('Sistem Terinfiltrasi!') (Sederhana)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setXssInput("<script>if (window.location.pathname === '/') { document.body.innerHTML = \"<div style='height: 100vh; background: #000; color: #ff0000; display: flex; flex-direction: column; justify-content: center; align-items: center; font-family: Courier New, monospace; text-align: center; padding: 2rem;'><h1>⚠️ SYSTEM COMPROMISED ⚠️</h1><p style='font-size: 1.5rem; margin-top: 1rem; color: #ff3333;'>DATA AKADEMIK & PRIVASI SISWA TELAH DISALIN!</p><p style='font-size: 1.1rem; color: #ccc; max-width: 700px; margin-top: 1rem; line-height: 1.6;'>Kami telah mengunduh semua data akademik, NISN, nilai, dan informasi orang tua SMAN 969. Kirimkan tebusan sebesar 0.5 BTC ke dompet kami dalam 24 jam, atau data ini akan kami bocorkan ke publik!</p><p style='font-size: 0.9rem; color: #555; margin-top: 2.5rem;'>UJI PENETRASI: PERSISTENT/STORED XSS DEMO</p></div>\"; }</script>")}
-                        className="w-full text-left bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-[10px] px-2.5 py-1.5 rounded font-mono hover:text-white"
-                      >
-                        Deface Halaman (\"Website ini telah di hack\")
-                      </button>
-                    </div>
-                  </div>
-
                   <form onSubmit={handleXssSubmit} className="space-y-3">
                     <div>
-                      <label className="text-xs text-slate-400 block mb-1">Nama Siswa (Mengandung Script):</label>
-                      <textarea
-                        rows={3}
+                      <label className="text-xs text-slate-400 block mb-1">Nama Lengkap Siswa:</label>
+                      <input
+                        type="text"
                         value={xssInput}
                         onChange={(e) => setXssInput(e.target.value)}
-                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-300 focus:outline-none"
+                        placeholder="Masukkan nama lengkap siswa..."
+                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-300 focus:outline-none"
                       />
                     </div>
                     <button type="submit" className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 py-2 rounded-lg text-xs font-bold transition">
@@ -768,9 +735,9 @@ export default function SecurityPlaygroundPage() {
                       </div>
                       <div className="p-4 bg-slate-950 min-h-[50px] text-sm text-slate-300 flex items-center justify-center">
                         {xssSecure ? (
-                          <span>{submittedXss}</span> // Secure rendering
+                          <span className="w-full text-center break-all">{submittedXss}</span> // Secure rendering
                         ) : (
-                          <span dangerouslySetInnerHTML={{ __html: submittedXss }} /> // Vulnerable rendering
+                          <span className="w-full text-center break-all" dangerouslySetInnerHTML={{ __html: submittedXss }} /> // Vulnerable rendering
                         )}
                       </div>
                     </div>
