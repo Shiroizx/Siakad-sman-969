@@ -39,6 +39,12 @@ function assertAdmin(user: User | null): string | null {
   return null;
 }
 
+function assertStaff(user: User | null): string | null {
+  if (!user) return "Anda belum masuk.";
+  if (isSiswaUser(user)) return "Akses ditolak.";
+  return null;
+}
+
 function assertWaliKelas(user: User | null): string | null {
   if (!user) return "Anda belum masuk.";
   if (!isWaliKelasUser(user)) return "Hanya Wali Kelas yang dapat mengubah absensi.";
@@ -85,7 +91,7 @@ export async function getAttendanceForStudent(
 }> {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  const deny = assertAdmin(auth.user);
+  const deny = assertStaff(auth.user);
   if (deny) return { row: null, error: deny };
 
   const { id: academicYearId, error: ye } = await requireActiveAcademicYearId();
@@ -219,7 +225,7 @@ export async function getViolationsForStudent(
 }> {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  const deny = assertAdmin(auth.user);
+  const deny = assertStaff(auth.user);
   if (deny) return { rows: [], error: deny };
 
   const sem = normSemester(semester);

@@ -96,6 +96,85 @@ export async function getWaliKelasStudents(kelasId: string): Promise<{
   };
 }
 
+export type WaliKelasStudentDetail = {
+  id: string;
+  nisn: string;
+  nama: string;
+  jenis_kelamin: string | null;
+  kelas_id: string | null;
+  nik: string | null;
+  tempat_lahir: string | null;
+  tanggal_lahir: string | null;
+  agama: string | null;
+  alamat: string | null;
+  no_hp: string | null;
+  email: string | null;
+  nama_ayah: string | null;
+  pekerjaan_ayah: string | null;
+  nama_ibu: string | null;
+  pekerjaan_ibu: string | null;
+  no_hp_ortu: string | null;
+  is_alumni: boolean;
+  angkatan_lulus: number | null;
+};
+
+/** Ambil data detail siswa secara lengkap untuk wali kelas (aman & terproteksi). */
+export async function getWaliKelasStudentDetail(studentId: string): Promise<{
+  student: WaliKelasStudentDetail | null;
+  error: string | null;
+}> {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  const user = auth.user;
+  if (!user) return { student: null, error: "Anda belum masuk." };
+  if (!isWaliKelasUser(user)) return { student: null, error: "Akses ditolak." };
+
+  const { data, error } = await supabase
+    .from("students")
+    .select("*")
+    .eq("id", studentId)
+    .maybeSingle();
+
+  if (error) return { student: null, error: error.message };
+  if (!data) return { student: null, error: "Siswa tidak ditemukan." };
+
+  // Verifikasi siswa ini berada di kelas yang diampu oleh wali kelas ini
+  const { data: kelasRow, error: kelasErr } = await supabase
+    .from("kelas")
+    .select("id")
+    .eq("id", data.kelas_id)
+    .eq("wali_kelas_user_id", user.id)
+    .maybeSingle();
+
+  if (kelasErr) return { student: null, error: kelasErr.message };
+  if (!kelasRow) return { student: null, error: "Anda tidak memiliki akses ke data siswa ini." };
+
+  return {
+    student: {
+      id: String(data.id),
+      nisn: String(data.nisn ?? ""),
+      nama: String(data.nama ?? ""),
+      jenis_kelamin: (data.jenis_kelamin as string | null) ?? null,
+      kelas_id: (data.kelas_id as string | null) ?? null,
+      nik: (data.nik as string | null) ?? null,
+      tempat_lahir: (data.tempat_lahir as string | null) ?? null,
+      tanggal_lahir: (data.tanggal_lahir as string | null) ?? null,
+      agama: (data.agama as string | null) ?? null,
+      alamat: (data.alamat as string | null) ?? null,
+      no_hp: (data.no_hp as string | null) ?? null,
+      email: (data.email as string | null) ?? null,
+      nama_ayah: (data.nama_ayah as string | null) ?? null,
+      pekerjaan_ayah: (data.pekerjaan_ayah as string | null) ?? null,
+      nama_ibu: (data.nama_ibu as string | null) ?? null,
+      pekerjaan_ibu: (data.pekerjaan_ibu as string | null) ?? null,
+      no_hp_ortu: (data.no_hp_ortu as string | null) ?? null,
+      is_alumni: Boolean(data.is_alumni),
+      angkatan_lulus: data.angkatan_lulus != null ? Number(data.angkatan_lulus) : null,
+    },
+    error: null,
+  };
+}
+
 // ============================================================
 // Admin: Manajemen Wali Kelas
 // ============================================================

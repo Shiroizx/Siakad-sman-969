@@ -47,6 +47,12 @@ function assertAdmin(user: User | null): string | null {
   return null;
 }
 
+function assertStaff(user: User | null): string | null {
+  if (!user) return "Anda belum masuk.";
+  if (isSiswaUser(user)) return "Akses ditolak.";
+  return null;
+}
+
 function assertWaliKelas(user: User | null): string | null {
   if (!user) return "Anda belum masuk.";
   if (!isWaliKelasUser(user)) return "Hanya Wali Kelas yang dapat mengubah nilai akademik.";
@@ -116,7 +122,7 @@ export async function getKelasWithTingkat(): Promise<{
 }> {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  const deny = assertAdmin(auth.user);
+  const deny = assertStaff(auth.user);
   if (deny) return { rows: [], error: deny };
 
   const v = await supabase
@@ -182,7 +188,7 @@ export async function listStudentsInKelas(kelasId: string): Promise<{
 }> {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  const deny = assertAdmin(auth.user);
+  const deny = assertStaff(auth.user);
   if (deny) return { students: [], error: deny };
 
   const { data, error } = await supabase
@@ -208,7 +214,7 @@ export async function getSubjectsForTingkat(tingkat: number): Promise<{
 }> {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  const deny = assertAdmin(auth.user);
+  const deny = assertStaff(auth.user);
   if (deny) return { subjects: [], error: deny };
 
   const t = tingkat === 11 || tingkat === 12 ? tingkat : 10;
@@ -237,7 +243,7 @@ export async function getTingkatForStudent(studentId: string): Promise<{
 }> {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  const deny = assertAdmin(auth.user);
+  const deny = assertStaff(auth.user);
   if (deny) return { tingkat: 10, error: deny };
 
   const { data: st, error } = await supabase
@@ -266,7 +272,7 @@ export async function getGradesForSemester(
 ): Promise<{ grades: GradeRow[]; error: string | null }> {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  const deny = assertAdmin(auth.user);
+  const deny = assertStaff(auth.user);
   if (deny) return { grades: [], error: deny };
 
   const { id: academicYearId, error: ye } = await requireActiveAcademicYearId();
